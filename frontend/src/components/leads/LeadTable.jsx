@@ -1,22 +1,22 @@
-import React, { useState, useMemo } from 'react';
-import { Badge } from '../common/Badge';
-import { TableSkeleton } from '../common/Skeleton';
-import { useLeadStore } from '../../store/leadStore';
-import { useUIStore } from '../../store/uiStore';
-import { leadService } from '../../services/leadService';
-import { exportService } from '../../services/exportService';
-import { 
-  Star, 
-  ExternalLink, 
-  Bookmark, 
-  BookmarkCheck, 
-  Eye, 
-  Bot, 
-  Mail, 
-  Phone, 
-  Download, 
-  ArrowUpDown, 
-  CheckSquare, 
+import React, { useState, useMemo } from "react";
+import { Badge } from "../common/Badge";
+import { TableSkeleton } from "../common/Skeleton";
+import { useLeadStore } from "../../store/leadStore";
+import { useUIStore } from "../../store/uiStore";
+import { leadService } from "../../services/leadService";
+import { exportService } from "../../services/exportService";
+import {
+  Star,
+  ExternalLink,
+  Bookmark,
+  BookmarkCheck,
+  Eye,
+  Bot,
+  Mail,
+  Phone,
+  Download,
+  ArrowUpDown,
+  CheckSquare,
   Square,
   Search,
   Filter,
@@ -24,19 +24,15 @@ import {
   ChevronRight,
   Copy,
   Check,
-  CheckCircle2,
-  AlertTriangle,
-  XCircle,
-  HelpCircle,
-  Loader2
-} from 'lucide-react';
+  Loader2,
+} from "lucide-react";
 
 export const LeadTable = ({ leads = [], isLoading = false, onLeadSaved }) => {
   const [selectedIds, setSelectedIds] = useState(new Set());
-  const [searchTerm, setSearchTerm] = useState('');
-  const [sortBy, setSortBy] = useState('lead_score');
-  const [sortOrder, setSortOrder] = useState('desc');
-  const [websiteFilter, setWebsiteFilter] = useState('all');
+  const [searchTerm, setSearchTerm] = useState("");
+  const [sortBy, setSortBy] = useState("lead_score");
+  const [sortOrder, setSortOrder] = useState("desc");
+  const [websiteFilter, setWebsiteFilter] = useState("all");
   const [currentPage, setCurrentPage] = useState(1);
   const pageSize = 10;
 
@@ -45,47 +41,66 @@ export const LeadTable = ({ leads = [], isLoading = false, onLeadSaved }) => {
   const [isExporting, setIsExporting] = useState(false);
   const [copiedId, setCopiedId] = useState(null);
 
-  const { openDetailsModal, openAnalysisModal, openOutreachModal, updateLeadInResults } = useLeadStore();
+  const {
+    openDetailsModal,
+    openAnalysisModal,
+    openOutreachModal,
+    updateLeadInResults,
+  } = useLeadStore();
   const { addToast } = useUIStore();
+
+  const safeLeads = Array.isArray(leads) ? leads : [];
 
   // 4-state website status helper
   const getWebsiteStatus = (lead) => {
-    if (lead.website_status) return lead.website_status;
-    if (!lead.has_website || !lead.website) return 'no_website_listed';
-    if (lead.is_verified_http) return 'website_found';
-    return 'website_unverified';
+    if (lead?.website_status) return lead.website_status;
+    if (!lead?.has_website && !lead?.website) return "no_website_listed";
+    if (lead?.is_verified_http) return "website_found";
+    return "website_unverified";
   };
 
   // Filter & Search
   const filteredLeads = useMemo(() => {
-    return leads.filter((lead) => {
+    const q = searchTerm.trim().toLowerCase();
+    return safeLeads.filter((lead) => {
+      if (!lead) return false;
+
+      const name = String(lead.name || "").toLowerCase();
+      const category = String(lead.category || "").toLowerCase();
+      const city = String(lead.city || "").toLowerCase();
+
       const matchSearch =
-        lead.name.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        lead.category.toLowerCase().includes(searchTerm.toLowerCase()) ||
-        lead.city.toLowerCase().includes(searchTerm.toLowerCase());
+        !q || name.includes(q) || category.includes(q) || city.includes(q);
 
       const status = getWebsiteStatus(lead);
       const matchWebsite =
-        websiteFilter === 'all' ||
-        (websiteFilter === 'no_website_listed' && status === 'no_website_listed') ||
-        (websiteFilter === 'website_found' && status === 'website_found') ||
-        (websiteFilter === 'website_unverified' && status === 'website_unverified') ||
-        (websiteFilter === 'website_unreachable' && status === 'website_unreachable');
+        websiteFilter === "all" ||
+        (websiteFilter === "no_website_listed" &&
+          status === "no_website_listed") ||
+        (websiteFilter === "website_found" && status === "website_found") ||
+        (websiteFilter === "website_unverified" &&
+          status === "website_unverified") ||
+        (websiteFilter === "website_unreachable" &&
+          status === "website_unreachable");
 
       return matchSearch && matchWebsite;
     });
-  }, [leads, searchTerm, websiteFilter]);
+  }, [safeLeads, searchTerm, websiteFilter]);
 
   // Sort
   const sortedLeads = useMemo(() => {
     return [...filteredLeads].sort((a, b) => {
-      let valA = a[sortBy];
-      let valB = b[sortBy];
-
-      if (sortBy === 'name') {
-        return sortOrder === 'asc' ? valA.localeCompare(valB) : valB.localeCompare(a.name);
+      if (sortBy === "name") {
+        const strA = String(a?.name || "");
+        const strB = String(b?.name || "");
+        return sortOrder === "asc"
+          ? strA.localeCompare(strB)
+          : strB.localeCompare(strA);
       }
-      return sortOrder === 'asc' ? (valA || 0) - (valB || 0) : (valB || 0) - (valA || 0);
+
+      const valA = Number(a?.[sortBy] ?? 0);
+      const valB = Number(b?.[sortBy] ?? 0);
+      return sortOrder === "asc" ? valA - valB : valB - valA;
     });
   }, [filteredLeads, sortBy, sortOrder]);
 
@@ -98,15 +113,18 @@ export const LeadTable = ({ leads = [], isLoading = false, onLeadSaved }) => {
 
   const toggleSort = (field) => {
     if (sortBy === field) {
-      setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc');
+      setSortOrder(sortOrder === "asc" ? "desc" : "asc");
     } else {
       setSortBy(field);
-      setSortOrder('desc');
+      setSortOrder("desc");
     }
   };
 
   const handleSelectAll = () => {
-    if (selectedIds.size === paginatedLeads.length) {
+    if (
+      selectedIds.size === paginatedLeads.length &&
+      paginatedLeads.length > 0
+    ) {
       setSelectedIds(new Set());
     } else {
       setSelectedIds(new Set(paginatedLeads.map((l) => l.place_id)));
@@ -128,79 +146,85 @@ export const LeadTable = ({ leads = [], isLoading = false, onLeadSaved }) => {
       setSavingPlaceId(lead.place_id);
       await leadService.saveLead(lead);
       updateLeadInResults(lead.place_id, { is_saved: true });
-      addToast(`"${lead.name}" added to Saved Leads!`, 'success');
+      addToast(`"${lead.name}" added to Saved Leads!`, "success");
       if (onLeadSaved) onLeadSaved();
     } catch {
-      addToast('Failed to save lead.', 'error');
+      addToast("Failed to save lead.", "error");
     } finally {
       setSavingPlaceId(null);
     }
   };
 
   const handleBulkSave = async () => {
-    const leadsToSave = leads.filter((l) => selectedIds.has(l.place_id));
+    const leadsToSave = safeLeads.filter((l) => selectedIds.has(l.place_id));
     if (leadsToSave.length === 0) return;
 
     try {
       setIsBulkSaving(true);
       await leadService.bulkSaveLeads(leadsToSave);
-      leadsToSave.forEach((l) => updateLeadInResults(l.place_id, { is_saved: true }));
-      addToast(`Successfully saved ${leadsToSave.length} leads to your pipeline!`, 'success');
+      leadsToSave.forEach((l) =>
+        updateLeadInResults(l.place_id, { is_saved: true }),
+      );
+      addToast(
+        `Successfully saved ${leadsToSave.length} leads to your pipeline!`,
+        "success",
+      );
       setSelectedIds(new Set());
       if (onLeadSaved) onLeadSaved();
     } catch {
-      addToast('Failed to bulk save leads.', 'error');
+      addToast("Failed to bulk save leads.", "error");
     } finally {
       setIsBulkSaving(false);
     }
   };
 
   const handleExportSelected = async () => {
-    const leadsToExport = leads.filter((l) => selectedIds.has(l.place_id));
+    const leadsToExport = safeLeads.filter((l) => selectedIds.has(l.place_id));
     if (leadsToExport.length === 0) return;
 
     try {
       setIsExporting(true);
-      await exportService.exportToCsv(leadsToExport, 'selected_leads');
-      addToast(`Downloaded ${leadsToExport.length} leads as CSV!`, 'success');
+      await exportService.exportToCsv(leadsToExport, "selected_leads");
+      addToast(`Downloaded ${leadsToExport.length} leads as CSV!`, "success");
     } catch {
-      addToast('CSV export failed.', 'error');
+      addToast("CSV export failed.", "error");
     } finally {
       setIsExporting(false);
     }
   };
 
   const handleExportAll = async () => {
-    if (leads.length === 0) return;
+    if (safeLeads.length === 0) return;
 
     try {
       setIsExporting(true);
-      await exportService.exportToCsv(leads, 'all_discovered_leads');
-      addToast(`Downloaded all ${leads.length} leads as CSV!`, 'success');
+      await exportService.exportToCsv(safeLeads, "all_discovered_leads");
+      addToast(`Downloaded all ${safeLeads.length} leads as CSV!`, "success");
     } catch {
-      addToast('CSV export failed.', 'error');
+      addToast("CSV export failed.", "error");
     } finally {
       setIsExporting(false);
     }
   };
 
   const copyToClipboard = (text, id) => {
+    if (!text) return;
     navigator.clipboard.writeText(text);
     setCopiedId(id);
-    addToast('Copied to clipboard!', 'info');
+    addToast("Copied to clipboard!", "info");
     setTimeout(() => setCopiedId(null), 2000);
   };
 
   const renderStatusBadge = (lead) => {
     const status = getWebsiteStatus(lead);
     switch (status) {
-      case 'website_found':
+      case "website_found":
         return <Badge variant="green">Website Found</Badge>;
-      case 'no_website_listed':
+      case "no_website_listed":
         return <Badge variant="orange">No Website Listed</Badge>;
-      case 'website_unverified':
+      case "website_unverified":
         return <Badge variant="gray">Website Unverified</Badge>;
-      case 'website_unreachable':
+      case "website_unreachable":
         return <Badge variant="red">Website Unreachable</Badge>;
       default:
         return <Badge variant="orange">No Website Listed</Badge>;
@@ -219,7 +243,7 @@ export const LeadTable = ({ leads = [], isLoading = false, onLeadSaved }) => {
     );
   }
 
-  if (!leads || leads.length === 0) {
+  if (safeLeads.length === 0) {
     return (
       <div className="rounded-2xl border border-dashed border-border bg-white p-12 text-center shadow-card">
         <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-primary-pale text-primary mb-3">
@@ -229,11 +253,16 @@ export const LeadTable = ({ leads = [], isLoading = false, onLeadSaved }) => {
           No leads found yet. Start your first search.
         </h3>
         <p className="text-xs text-text-secondary mt-1 max-w-sm mx-auto">
-          Choose a business keyword, select country and city above to discover potential website development clients.
+          Choose a business keyword, select country and city above to discover
+          potential website development clients.
         </p>
       </div>
     );
   }
+
+  const startItem =
+    sortedLeads.length === 0 ? 0 : (currentPage - 1) * pageSize + 1;
+  const endItem = Math.min(currentPage * pageSize, sortedLeads.length);
 
   return (
     <div className="rounded-2xl border border-border bg-white shadow-card overflow-hidden">
@@ -266,7 +295,9 @@ export const LeadTable = ({ leads = [], isLoading = false, onLeadSaved }) => {
               className="rounded-xl border border-border bg-white py-2 px-3 text-xs text-text-primary focus:border-primary focus:outline-none focus:ring-1 focus:ring-primary font-medium"
             >
               <option value="all">All Website Statuses</option>
-              <option value="no_website_listed">No Website Listed (Primary Targets)</option>
+              <option value="no_website_listed">
+                No Website Listed (Primary Targets)
+              </option>
               <option value="website_found">Website Found</option>
               <option value="website_unverified">Website Unverified</option>
               <option value="website_unreachable">Website Unreachable</option>
@@ -304,7 +335,7 @@ export const LeadTable = ({ leads = [], isLoading = false, onLeadSaved }) => {
             className="inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-primary-pale px-3.5 py-2 text-xs font-semibold text-primary hover:bg-blue-100 transition-colors"
           >
             <Download className="w-3.5 h-3.5" />
-            <span>Export All ({leads.length})</span>
+            <span>Export All ({safeLeads.length})</span>
           </button>
         </div>
       </div>
@@ -321,14 +352,18 @@ export const LeadTable = ({ leads = [], isLoading = false, onLeadSaved }) => {
                   className="text-text-muted hover:text-primary p-0.5"
                   aria-label="Select all"
                 >
-                  {selectedIds.size === paginatedLeads.length && paginatedLeads.length > 0 ? (
+                  {selectedIds.size === paginatedLeads.length &&
+                  paginatedLeads.length > 0 ? (
                     <CheckSquare className="w-4 h-4 text-primary" />
                   ) : (
                     <Square className="w-4 h-4" />
                   )}
                 </button>
               </th>
-              <th className="py-3.5 px-4 cursor-pointer select-none" onClick={() => toggleSort('name')}>
+              <th
+                className="py-3.5 px-4 cursor-pointer select-none"
+                onClick={() => toggleSort("name")}
+              >
                 <div className="flex items-center gap-1.5">
                   <span>Business Name</span>
                   <ArrowUpDown className="w-3 h-3 text-text-muted" />
@@ -338,14 +373,20 @@ export const LeadTable = ({ leads = [], isLoading = false, onLeadSaved }) => {
               <th className="py-3.5 px-4">Email</th>
               <th className="py-3.5 px-4">Phone</th>
               <th className="py-3.5 px-4">Location</th>
-              <th className="py-3.5 px-4 cursor-pointer select-none" onClick={() => toggleSort('rating')}>
+              <th
+                className="py-3.5 px-4 cursor-pointer select-none"
+                onClick={() => toggleSort("rating")}
+              >
                 <div className="flex items-center gap-1.5">
                   <span>Rating</span>
                   <ArrowUpDown className="w-3 h-3 text-text-muted" />
                 </div>
               </th>
               <th className="py-3.5 px-4">Website Status</th>
-              <th className="py-3.5 px-4 cursor-pointer select-none" onClick={() => toggleSort('lead_score')}>
+              <th
+                className="py-3.5 px-4 cursor-pointer select-none"
+                onClick={() => toggleSort("lead_score")}
+              >
                 <div className="flex items-center gap-1.5">
                   <span>Lead Score</span>
                   <ArrowUpDown className="w-3 h-3 text-text-muted" />
@@ -355,13 +396,16 @@ export const LeadTable = ({ leads = [], isLoading = false, onLeadSaved }) => {
             </tr>
           </thead>
           <tbody className="divide-y divide-border bg-white">
-            {paginatedLeads.map((lead) => {
+            {paginatedLeads.map((lead, index) => {
+              const rowKey = lead.place_id || `${lead.name || "lead"}-${index}`;
               const isSelected = selectedIds.has(lead.place_id);
+              const reviewCount = lead.review_count ?? lead.total_reviews ?? 0;
+
               return (
                 <tr
-                  key={lead.place_id}
+                  key={rowKey}
                   className={`hover:bg-blue-50/40 transition-colors ${
-                    isSelected ? 'bg-primary-pale/40' : ''
+                    isSelected ? "bg-primary-pale/40" : ""
                   }`}
                 >
                   {/* Checkbox */}
@@ -385,13 +429,13 @@ export const LeadTable = ({ leads = [], isLoading = false, onLeadSaved }) => {
                       onClick={() => openDetailsModal(lead)}
                       className="hover:text-primary transition-colors text-left font-semibold truncate block w-full"
                     >
-                      {lead.name}
+                      {lead.name || "Unknown Business"}
                     </button>
                   </td>
 
                   {/* Category */}
                   <td className="py-3 px-4 text-text-secondary whitespace-nowrap">
-                    {lead.category}
+                    {lead.category || "Business"}
                   </td>
 
                   {/* Email */}
@@ -400,11 +444,13 @@ export const LeadTable = ({ leads = [], isLoading = false, onLeadSaved }) => {
                       <div className="flex items-center gap-1.5">
                         <Badge variant="green">Verified</Badge>
                         <button
-                          onClick={() => copyToClipboard(lead.email, `email-${lead.place_id}`)}
+                          onClick={() =>
+                            copyToClipboard(lead.email, `email-${rowKey}`)
+                          }
                           className="text-text-muted hover:text-primary p-0.5"
                           title="Copy email"
                         >
-                          {copiedId === `email-${lead.place_id}` ? (
+                          {copiedId === `email-${rowKey}` ? (
                             <Check className="w-3.5 h-3.5 text-emerald-600" />
                           ) : (
                             <Copy className="w-3.5 h-3.5" />
@@ -423,11 +469,13 @@ export const LeadTable = ({ leads = [], isLoading = false, onLeadSaved }) => {
                         <Phone className="w-3 h-3 text-text-muted" />
                         <span>{lead.phone}</span>
                         <button
-                          onClick={() => copyToClipboard(lead.phone, `phone-${lead.place_id}`)}
+                          onClick={() =>
+                            copyToClipboard(lead.phone, `phone-${rowKey}`)
+                          }
                           className="text-text-muted hover:text-primary p-0.5"
                           title="Copy phone"
                         >
-                          {copiedId === `phone-${lead.place_id}` ? (
+                          {copiedId === `phone-${rowKey}` ? (
                             <Check className="w-3.5 h-3.5 text-emerald-600" />
                           ) : (
                             <Copy className="w-3.5 h-3.5" />
@@ -441,16 +489,19 @@ export const LeadTable = ({ leads = [], isLoading = false, onLeadSaved }) => {
 
                   {/* Location */}
                   <td className="py-3 px-4 text-text-secondary whitespace-nowrap">
-                    {lead.city}, {lead.country}
+                    {[lead.city, lead.country].filter(Boolean).join(", ") ||
+                      "—"}
                   </td>
 
                   {/* Rating */}
                   <td className="py-3 px-4 whitespace-nowrap">
                     <div className="flex items-center gap-1 font-semibold text-text-primary">
                       <Star className="w-3.5 h-3.5 fill-amber-400 text-amber-400" />
-                      <span>{lead.rating ? lead.rating.toFixed(1) : 'N/A'}</span>
+                      <span>
+                        {lead.rating ? Number(lead.rating).toFixed(1) : "N/A"}
+                      </span>
                       <span className="text-[10px] text-text-muted font-normal">
-                        ({lead.total_reviews || 0})
+                        ({reviewCount})
                       </span>
                     </div>
                   </td>
@@ -464,14 +515,14 @@ export const LeadTable = ({ leads = [], isLoading = false, onLeadSaved }) => {
                   <td className="py-3 px-4 whitespace-nowrap">
                     <span
                       className={`inline-flex items-center gap-1 font-bold text-xs px-2 py-0.5 rounded-md ${
-                        lead.lead_score >= 80
-                          ? 'bg-emerald-50 text-emerald-700 border border-emerald-200'
-                          : lead.lead_score >= 60
-                          ? 'bg-blue-50 text-blue-700 border border-blue-200'
-                          : 'bg-slate-100 text-slate-700 border border-slate-200'
+                        (lead.lead_score ?? 0) >= 80
+                          ? "bg-emerald-50 text-emerald-700 border border-emerald-200"
+                          : (lead.lead_score ?? 0) >= 60
+                            ? "bg-blue-50 text-blue-700 border border-blue-200"
+                            : "bg-slate-100 text-slate-700 border border-slate-200"
                       }`}
                     >
-                      {lead.lead_score}/100
+                      {lead.lead_score ?? 50}/100
                     </span>
                   </td>
 
@@ -521,13 +572,17 @@ export const LeadTable = ({ leads = [], isLoading = false, onLeadSaved }) => {
                       {/* Save Lead */}
                       <button
                         onClick={() => handleSaveOne(lead)}
-                        disabled={savingPlaceId === lead.place_id || lead.is_saved}
+                        disabled={
+                          savingPlaceId === lead.place_id || lead.is_saved
+                        }
                         className={`rounded-lg p-1.5 transition-colors ${
                           lead.is_saved
-                            ? 'text-primary bg-primary-pale cursor-default'
-                            : 'text-text-secondary hover:bg-primary-pale hover:text-primary'
+                            ? "text-primary bg-primary-pale cursor-default"
+                            : "text-text-secondary hover:bg-primary-pale hover:text-primary"
                         }`}
-                        title={lead.is_saved ? 'Saved in pipeline' : 'Save Lead'}
+                        title={
+                          lead.is_saved ? "Saved in pipeline" : "Save Lead"
+                        }
                       >
                         {lead.is_saved ? (
                           <BookmarkCheck className="w-4 h-4 text-primary" />
@@ -547,11 +602,14 @@ export const LeadTable = ({ leads = [], isLoading = false, onLeadSaved }) => {
       {/* Pagination Footer */}
       <div className="flex flex-col sm:flex-row items-center justify-between gap-3 p-4 border-t border-border bg-[#F8FAFC] text-xs text-text-secondary">
         <div>
-          Showing <span className="font-semibold text-text-primary">{(currentPage - 1) * pageSize + 1}</span> to{' '}
+          Showing{" "}
+          <span className="font-semibold text-text-primary">{startItem}</span>{" "}
+          to <span className="font-semibold text-text-primary">{endItem}</span>{" "}
+          of{" "}
           <span className="font-semibold text-text-primary">
-            {Math.min(currentPage * pageSize, sortedLeads.length)}
-          </span>{' '}
-          of <span className="font-semibold text-text-primary">{sortedLeads.length}</span> leads
+            {sortedLeads.length}
+          </span>{" "}
+          leads
         </div>
 
         <div className="flex items-center gap-1.5">

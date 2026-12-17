@@ -1,23 +1,29 @@
-import React, { useEffect } from 'react';
-import { useSearchParams } from 'react-router-dom';
-import { LeadSearchForm } from '../../components/leads/LeadSearchForm';
-import { LeadTable } from '../../components/leads/LeadTable';
-import { BusinessDetailsModal } from '../../components/leads/BusinessDetailsModal';
-import { LeadAnalysisModal } from '../../components/leads/LeadAnalysisModal';
-import { OutreachModal } from '../../components/leads/OutreachModal';
-import { useLeadStore } from '../../store/leadStore';
-import { leadService } from '../../services/leadService';
-import { Globe2, ShieldCheck, Info } from 'lucide-react';
+import React, { useEffect } from "react";
+import { useSearchParams } from "react-router-dom";
+import { LeadSearchForm } from "../../components/leads/LeadSearchForm";
+import { LeadTable } from "../../components/leads/LeadTable";
+import { BusinessDetailsModal } from "../../components/leads/BusinessDetailsModal";
+import { LeadAnalysisModal } from "../../components/leads/LeadAnalysisModal";
+import { OutreachModal } from "../../components/leads/OutreachModal";
+import { useLeadStore } from "../../store/leadStore";
+import { leadService } from "../../services/leadService";
+import { Globe2, ShieldCheck, Info } from "lucide-react";
 
 export const FindLeads = () => {
   const [searchParams] = useSearchParams();
-  const keywordParam = searchParams.get('keyword');
-  const countryParam = searchParams.get('country');
-  const cityParam = searchParams.get('city');
+  const keywordParam = searchParams.get("keyword");
+  const countryParam = searchParams.get("country");
+  const cityParam = searchParams.get("city");
 
-  const { searchResults, currentQuery, apiConfigured, setSearchResults, setIsSearching } = useLeadStore();
+  const {
+    searchResults,
+    currentQuery,
+    apiConfigured,
+    isSearching,
+    setSearchResults,
+    setIsSearching,
+  } = useLeadStore();
 
-  // If URL params are present and no search has been run yet for this query, auto-trigger search
   useEffect(() => {
     if (keywordParam && countryParam && cityParam) {
       if (
@@ -27,25 +33,35 @@ export const FindLeads = () => {
         autoRunSearch(keywordParam, countryParam, cityParam);
       }
     }
-  }, [keywordParam, countryParam, cityParam]);
+  }, [
+    keywordParam,
+    countryParam,
+    cityParam,
+    currentQuery.keyword,
+    currentQuery.city,
+  ]);
 
   const autoRunSearch = async (keyword, country, city) => {
     try {
-      setIsSearching(true, 'Searching Google Places...');
+      setIsSearching(true, "Searching Google Places...");
       const res = await leadService.searchLeads({
         keyword,
         country,
         city,
-        max_results: 20
+        max_results: 20,
       });
-      setIsSearching(false, '');
+      setIsSearching(false, "");
       setSearchResults(res);
     } catch {
-      setIsSearching(false, '');
+      setIsSearching(false, "");
     }
   };
 
-  const noWebsiteCount = searchResults.filter((l) => !l.has_website || l.website_status === 'no_website_listed').length;
+  const noWebsiteCount = searchResults.filter(
+    (l) =>
+      !l.has_website &&
+      (!l.website_status || l.website_status === "no_website_listed"),
+  ).length;
 
   return (
     <div className="space-y-6 animate-in fade-in duration-200">
@@ -54,8 +70,18 @@ export const FindLeads = () => {
         <div className="flex items-start gap-3 rounded-2xl border border-blue-200 bg-primary-pale p-4 text-xs text-text-primary shadow-sm">
           <Info className="w-5 h-5 text-primary shrink-0 mt-0.5" />
           <div className="flex-1">
-            <span className="font-semibold text-primary">Live API Configuration:</span>{' '}
-            To perform live Google Places searches, add your <code className="font-mono bg-blue-100 px-1 py-0.5 rounded text-[11px]">GOOGLE_MAPS_API_KEY</code> to <code className="font-mono bg-blue-100 px-1 py-0.5 rounded text-[11px]">backend/.env</code>.
+            <span className="font-semibold text-primary">
+              Live API Configuration:
+            </span>{" "}
+            To perform live Google Places searches, add your{" "}
+            <code className="font-mono bg-blue-100 px-1 py-0.5 rounded text-[11px]">
+              GOOGLE_MAPS_API_KEY
+            </code>{" "}
+            to{" "}
+            <code className="font-mono bg-blue-100 px-1 py-0.5 rounded text-[11px]">
+              backend/.env
+            </code>
+            .
           </div>
         </div>
       )}
@@ -78,7 +104,12 @@ export const FindLeads = () => {
                 </span>
               </div>
               <p className="text-xs text-text-secondary mt-0.5">
-                Found in <span className="font-medium text-text-primary">{currentQuery.city || 'target market'}, {currentQuery.country || 'selected region'}</span> matching "{currentQuery.keyword || 'selected category'}"
+                Found in{" "}
+                <span className="font-medium text-text-primary">
+                  {currentQuery.city || "target market"},{" "}
+                  {currentQuery.country || "selected region"}
+                </span>{" "}
+                matching "{currentQuery.keyword || "selected category"}"
               </p>
             </div>
           </div>
@@ -91,7 +122,7 @@ export const FindLeads = () => {
       )}
 
       {/* Results Table with Real-time Skeleton Loader */}
-      <LeadTable leads={searchResults} isLoading={setIsSearching} />
+      <LeadTable leads={searchResults} isLoading={isSearching} />
 
       {/* Modals */}
       <BusinessDetailsModal />

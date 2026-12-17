@@ -13,6 +13,7 @@ class LeadSearchParams(BaseModel):
     phone_availability: Optional[str] = "all"  # "all", "available", "not_found"
     page_token: Optional[str] = None
     verify_urls: Optional[bool] = False
+    provider: Optional[str] = "apify"
 
 class LeadItem(BaseModel):
     id: Optional[int] = None

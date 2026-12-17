@@ -19,6 +19,7 @@ class Settings(BaseSettings):
 
     # Google Maps Platform (Google Places API & Geocoding API)
     GOOGLE_MAPS_API_KEY: Optional[str] = ""
+    APIFY_TOKEN: str = ""
 
     # Google Gemini API Key (Google AI Studio)
     GEMINI_API_KEY: Optional[str] = ""
